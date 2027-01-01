@@ -1,5 +1,6 @@
 """Video-study for local agents. Python 3.10+, no cloud transcription."""
 import argparse
+import base64
 from bisect import bisect_right
 from datetime import date
 import html
@@ -325,11 +326,53 @@ def raw_note(folder, manifest, cues, frames, chapters, url):
     (folder / "note.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def inline_note(manifest_path, destination=None):
+    """Create a portable copy without exposing Base64 data to the agent."""
+    folder = manifest_path.resolve().parent
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    note = (folder / "note.md").read_text(encoding="utf-8-sig")
+    frames = set(manifest["frames"].values())
+    embedded = set()
+
+    def embed(match):
+        alt, name = match.groups()
+        name = name.removeprefix("./")
+        if name not in frames or not re.fullmatch(r"(?:frame|detail)-\d+\.jpg", name):
+            raise ValueError(f"图片不在本次任务的截图清单中：{name[:100]}")
+        image = folder / name
+        if image.is_symlink():
+            raise ValueError("截图不能是符号链接")
+        data = base64.b64encode(image.read_bytes()).decode("ascii")
+        embedded.add(name)
+        return f'<img alt="{html.escape(alt, quote=True)}" src="data:image/jpeg;base64,{data}">'
+
+    content = re.sub(r"!\[([^\]\n]*)\]\(([^)\n]+)\)", embed, note)
+    if embedded != frames:
+        raise ValueError("笔记缺少截图引用，请先核对 note.md 和 manifest.json")
+    destination = destination or manifest.get("inline_output")
+    if destination:
+        directory = Path(destination).expanduser().resolve()
+        directory.mkdir(parents=True, exist_ok=True)
+        title = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", manifest["title"])[:80].strip(" .")
+        path = directory / f"{title or '视频笔记'}-{folder.name[-12:]}.md"
+    else:
+        path = folder / "note-inline.md"
+    with path.open("x", encoding="utf-8") as file:
+        file.write(content)
+    return {"note": str(path), "images": len(embedded), "bytes": path.stat().st_size}
+
+
 def study(request):
     source = request["source"].strip()
     mode = request.get("mode", "ai")
     if mode not in ("ai", "raw"):
         raise ValueError("mode 应为 ai 或 raw")
+    inline_images = request.get("inline_images", False)
+    if not isinstance(inline_images, bool):
+        raise ValueError("inline_images 应为 true 或 false")
+    inline_output = request.get("inline_output")
+    if inline_output and not inline_images:
+        raise ValueError("指定 inline_output 时请开启 inline_images")
     transcribe_audio = request.get("transcribe", mode == "ai")
     if not isinstance(transcribe_audio, bool):
         raise ValueError("transcribe 应为 true 或 false")
@@ -427,6 +470,7 @@ def study(request):
     chunks = make_chunks(folder, cues, frames, link_url, speech, end) if mode == "ai" else []
     manifest = {
         "mode": mode, "note": "note.md" if mode == "raw" else None,
+        "inline_images": inline_images, "inline_output": inline_output,
         "title": title, "source": source, "media": str(media) if media else None,
         "author": metadata.get("author"), "published": metadata.get("published"),
         "description": metadata.get("description"), "duration": timestamp(duration),
@@ -441,9 +485,12 @@ def study(request):
         raw_note(folder, manifest, cues, frames, metadata.get("chapters", []), link_url)
     path = folder / "manifest.json"
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"manifest": str(path), "chunks": len(chunks), "frames": len(frames),
-            "note": str(folder / "note.md") if mode == "raw" else None,
-            "cues": len(cues), "warnings": warnings}
+    result = {"manifest": str(path), "chunks": len(chunks), "frames": len(frames),
+              "note": str(folder / "note.md") if mode == "raw" else None,
+              "cues": len(cues), "warnings": warnings}
+    if mode == "raw" and inline_images:
+        result.update(inline_note(path, inline_output))
+    return result
 
 
 def main():
@@ -451,7 +498,13 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--request", type=Path)
+    mode.add_argument("--inline", type=Path, help="将已有任务的 note.md 导出成单文件，传入 manifest.json")
+    parser.add_argument("--destination", type=Path, help="单文件笔记的目标目录，仅用于 --inline")
     args = parser.parse_args()
+    if args.destination and not args.inline:
+        parser.error("--destination 仅适用于 --inline")
+    if args.inline:
+        return inline_note(args.inline, args.destination)
     if args.check:
         return {"ffmpeg": FF, "ffprobe": PROBE, "whisper": WHISPER,
                 "model": str(MODEL) if MODEL.is_file() else None, "yt_dlp": YTDLP}
