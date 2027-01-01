@@ -1,0 +1,26 @@
+{
+  "name": "dsh-video-study",
+  "version": "1.1.0",
+  "description": "视频精学笔记，支持定时截图、场景补帧、字幕对齐和 Obsidian 导出",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "cordis.patch.yml",
+    "SKILL.md",
+    "guide.md",
+    "study.py",
+    "yt_dlp-2026.12.12-py3-none-any.whl"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cengshisuran/video-study.git"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  }
+}

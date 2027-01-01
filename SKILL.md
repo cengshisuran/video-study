@@ -29,6 +29,7 @@ description: 将 B 站、YouTube、抖音等视频链接、本地视频、微信
   "end": "08:30",
   "language": "zh",
   "interval": 5,
+  "scene_frames": true,
   "combine_audio": true,
   "frames": ["03:04", "05:12"],
   "output": "video-notes"
@@ -36,6 +37,7 @@ description: 将 B 站、YouTube、抖音等视频链接、本地视频、微信
 ```
 
 - 默认自动检测语言，优先使用同名字幕、平台字幕或内嵌字幕。AI 模式无字幕时使用本机 Whisper。字幕与语音有差异、字幕不全或用户希望两者结合时用 combine_audio 额外提取语音，按时间合并去重。默认每 5 秒截图，interval 可调，0 关闭定时抽帧。frames 是额外指定的原片时间点。长视频允许后台执行，等脚本完成再读结果。
+- 对操作演示、课件和录屏教程设置 `"scene_frames":true`，保留定时截图并在明显画面变化时补帧。口播或用户只要固定间隔时设为 false。脚本默认 false，开启时 interval 必须大于 0。两种笔记模式均可使用。
 - 读取脚本返回的 manifest 路径。按顺序读 chunks 中的 Markdown 文件，并用 image 或视觉工具查看关键画面。文件路径相对 manifest 所在目录。无视觉工具时只引用截图和已验证的材料，不推测画面内容。若没有有效转写，依据可见画面做笔记并说明范围。材料不足时告知用户缺少什么。
 - 需要补看时，以 manifest 的 media 文件路径为 source，设置 interval 为 0，frames 为待核对的时间。复用已生成的 transcript.srt 作为 subtitle，避免重复转写。没有转写时可设 `"visual_only":true`。补帧使用新任务目录，引用时确保相对路径指向实际图片。
 

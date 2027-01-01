@@ -1,5 +1,6 @@
 """Video-study for local agents. Python 3.10+, no cloud transcription."""
 import argparse
+from bisect import bisect_right
 from datetime import date
 import html
 import importlib.util
@@ -190,11 +191,14 @@ def transcribe(media, folder, start, end, language):
         audio.unlink(missing_ok=True)
 
 
-def extract_frames(media, folder, start, end, interval, pinned):
+def extract_frames(media, folder, start, end, interval, pinned, scene_frames=False):
     frames = {}
     if interval:
         # Use the first available frame at each interval without accumulating drift.
         select = f"isnan(prev_selected_t)+gt(floor(t/{interval}),floor(prev_selected_t/{interval}))"
+        if scene_frames:
+            # A scene change must not reset the regular sampling clock.
+            select += "+gt(scene,0.25)*gte(t-prev_selected_t,0.5)"
         log = run(FF, "-hide_banner", "-loglevel", "info", "-ss", str(start),
                   "-t", str(end - start), "-i", str(media), "-an",
                   "-vf", f"select='{select}',scale=1280:-2,showinfo",
@@ -232,14 +236,34 @@ def link(url, point):
     return f"[{label}]({urlunsplit(parts._replace(query=urlencode(params, doseq=True), fragment=''))})"
 
 
-def make_chunks(folder, cues, frames, url, speech):
-    rows = [(a, f"{link(url, a)} → {timestamp(b)}  {text}") for a, b, text in cues]
-    rows.extend((a, f"{link(url, a)} → {timestamp(b)}  [语音] {text}") for a, b, text in speech)
+def align_cues(cues, boundaries):
+    """Assign each cue once to the interval with the most overlap, earliest on ties."""
+    groups = [[] for _ in boundaries[:-1]]
+    for a, b, text in cues:
+        first = max(0, bisect_right(boundaries, a) - 1)
+        last = min(len(groups), max(first + 1, bisect_right(boundaries, b)))
+        index = max(range(first, last), key=lambda i: min(b, boundaries[i + 1]) - max(a, boundaries[i]))
+        groups[index].append((a, b, text))
+    return groups
+
+
+def make_chunks(folder, cues, frames, url, speech, end):
+    rows = []
+    points = sorted(frames)
+    for track, label in ((cues, ""), (speech, "[语音] ")):
+        groups = align_cues(track, points + [end]) if points else [track]
+        for i, group in enumerate(groups):
+            for a, b, text in group:
+                anchor = points[i] if points else a
+                row = f"{link(url, a)} → {timestamp(b)}  {label}{text}"
+                if points:
+                    row += f"  [对应画面]({frames[anchor]})"
+                rows.append((anchor, row))
     rows.extend((point, f"{link(url, point)}  [画面]({path})") for point, path in frames.items())
     chunks = []
     batch = []
     size = 0
-    for point, row in sorted(rows):
+    for point, row in sorted(rows, key=lambda item: item[0]):
         if batch and (point - batch[0][0] >= 600 or size + len(row) > 9000):
             chunks.append(batch)
             batch, size = [], 0
@@ -284,9 +308,10 @@ def raw_note(folder, manifest, cues, frames, chapters, url):
     if cues and any(a < point < b and b - a > 10 for point in titles for a, b, _ in cues):
         titles = {a: "" for a, _, _ in cues}
     boundaries = sorted({start, end, *titles})
-    for first, last in zip(boundaries, boundaries[1:]):
+    groups = align_cues(cues, boundaries)
+    for index, (first, last) in enumerate(zip(boundaries, boundaries[1:])):
         images = [(t, name) for t, name in sorted(frames.items()) if first <= t < last]
-        words = [text for t, _, text in cues if first <= t < last]
+        words = [text for _, _, text in groups[index]]
         if not images and not words:
             continue
         heading = f"### {link(url, first)}–{timestamp(last)}"
@@ -316,6 +341,11 @@ def study(request):
     interval = float(request.get("interval", 5))
     if not math.isfinite(interval) or (interval != 0 and interval < 1):
         raise ValueError("interval 应为 0 或至少 1 秒")
+    scene_frames = request.get("scene_frames", False)
+    if not isinstance(scene_frames, bool):
+        raise ValueError("scene_frames 应为 true 或 false")
+    if scene_frames and not interval:
+        raise ValueError("场景补帧需要设置大于 0 的截图间隔")
     pinned = sorted(set(map(parse_time, request.get("frames", []))))
     visual_only = request.get("visual_only", False)
     url = source if source.lower().startswith(("https://", "http://")) else ""
@@ -390,17 +420,18 @@ def study(request):
         write_subtitles(folder / "transcript.srt", cues)
     else:
         warnings.append("选定片段没有有效字幕或转写")
-    frames = extract_frames(media, folder, start, end, interval, pinned) if has_video else {}
+    frames = extract_frames(media, folder, start, end, interval, pinned, scene_frames) if has_video else {}
     if not cues and not frames:
         raise ValueError("没有可用材料。 " + " ".join(warnings))
     link_url = metadata.get("url", url)
-    chunks = make_chunks(folder, cues, frames, link_url, speech) if mode == "ai" else []
+    chunks = make_chunks(folder, cues, frames, link_url, speech, end) if mode == "ai" else []
     manifest = {
         "mode": mode, "note": "note.md" if mode == "raw" else None,
         "title": title, "source": source, "media": str(media) if media else None,
         "author": metadata.get("author"), "published": metadata.get("published"),
         "description": metadata.get("description"), "duration": timestamp(duration),
-        "frame_interval_seconds": interval, "speech": "voice.srt" if speech else None,
+        "frame_interval_seconds": interval, "scene_frames": scene_frames,
+        "speech": "voice.srt" if speech else None,
         "start": timestamp(start), "end": timestamp(end), "track": track if cues else None,
         "subtitle": "transcript.srt" if cues else None, "cue_count": len(cues),
         "frames": {timestamp(t): frames[t] for t in sorted(frames)},

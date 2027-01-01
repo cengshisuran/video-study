@@ -7,3 +7,5 @@ video-notes/
 study-*/
 request.json
 *.zip
+*.tgz
+node_modules/

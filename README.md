@@ -2,7 +2,19 @@
 
 为 DeepSeek Harness 和 OpenClaw 提供的视频笔记 Skill。把视频链接、本地视频或字幕整理成 Obsidian 可读的 Markdown。每节先展示截图，再用 **语音字幕内容：** 引出连续文字稿。截图默认间隔 5 秒。
 
-## 在 DeepSeek Harness 手动安装
+## 在 DeepSeek Harness 安装插件
+
+打开 **插件 → 添加插件**，在安装源输入框粘贴以下 Git 地址，确认安装。
+
+```text
+git+https://github.com/cengshisuran/video-study.git
+```
+
+私有仓库需要运行 DSH 的电脑能通过 Git 访问该仓库。安装后在新会话中输入 `/video-study` 并附上视频或字幕。插件通过 DSH 的技能注册表加载同一份 `SKILL.md`，在用户技能目录已有同名 Skill 时，插件优先于用户目录版本。
+
+也可以在 [Releases](https://github.com/cengshisuran/video-study/releases) 下载 `dsh-video-study-1.1.0.tgz`，把该文件的绝对路径填入「添加插件」。这个包包含插件入口、技能指令、脚本和 yt-dlp。
+
+## 手动安装 Skill
 
 1. 登录 GitHub，到 [Releases](https://github.com/cengshisuran/video-study/releases) 下载 `video-study.zip`。
 2. 解压到用户技能目录 `%USERPROFILE%\.dsh\skills\`。解压后应能直接找到 `%USERPROFILE%\.dsh\skills\video-study\SKILL.md`。同一级还应有 `guide.md`、`study.py` 和 `yt_dlp-2026.12.12-py3-none-any.whl`。
@@ -15,7 +27,7 @@
 
 建议使用 Python 3.11 或更高版本。随包带有 [yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp) 的 Python wheel，许可文件在 wheel 内。视频处理需要 FFmpeg 和 FFprobe。需要把语音转成文字时，还要安装 whisper.cpp 的 `whisper-cli` 和多语言 GGML 模型。
 
-在 Windows PowerShell 中检查安装。
+手动安装 Skill 后，可在 Windows PowerShell 中检查环境。通过插件安装时，使用插件目录中的 `study.py`。
 
 ```powershell
 python "$env:USERPROFILE\.dsh\skills\video-study\study.py" --check
@@ -72,6 +84,7 @@ tools/
   "source": "D:/课程/第一课.mp4",
   "mode": "raw",
   "interval": 5,
+  "scene_frames": true,
   "output": "D:/Obsidian/我的知识库/视频笔记"
 }
 ```
@@ -86,6 +99,7 @@ python "$env:USERPROFILE\.dsh\skills\video-study\study.py" --request ".\request.
 | `mode` | `ai` 或 `raw`。单独执行 AI 模式脚本时，输出供 Agent 使用的素材和清单。 |
 | `subtitle` | 指定已有 SRT/VTT。也会查找本地同名字幕、可用平台字幕或内嵌文本字幕。 |
 | `interval` | 截图间隔，默认 5 秒，最小 1 秒。设为 0 关闭定时截图。 |
+| `scene_frames` | 默认 `false`。设为 `true` 时保留定时截图，额外捕捉明显的画面变化。适合录屏和课件。要求 `interval` 大于 0。 |
 | `start`、`end` | 选取原片时间段，例如 `"02:15"` 到 `"08:30"`。 |
 | `frames` | 额外截图时间，如 `["03:04", "05:12"]`。 |
 | `language` | 转写语言，默认 `auto`，可设 `zh` 或 `en`。 |
@@ -97,4 +111,4 @@ python "$env:USERPROFILE\.dsh\skills\video-study\study.py" --request ".\request.
 
 B 站链接和本地视频已做过实际提取测试。B 站多 P 视频请指定 `?p=2` 等分集参数。微信视频号使用本地原视频、录屏或字幕。YouTube、抖音等链接由 yt-dlp 解析，能否获取取决于平台访问条件和字幕可用性。
 
-若字幕直接烧录在画面里，纯提取模式会保留画面。AI 模式可让具备视觉能力的 Agent 读取截图中的文字。定时截图之间的短暂操作可以用 `frames` 补拍。
+若字幕直接烧录在画面里，纯提取模式会保留画面。AI 模式可让具备视觉能力的 Agent 读取截图中的文字。场景补帧按画面变化幅度取样，细小变化可用 `frames` 补拍。跨越多个画面或章节的字幕按时间重叠最多的区间归组，每句只保留一次。
