@@ -383,7 +383,7 @@ def study(request):
     mode = request.get("mode", "ai")
     if mode not in ("ai", "raw"):
         raise ValueError("mode 应为 ai 或 raw")
-    punctuate = request.get("punctuate", False)
+    punctuate = request.get("punctuate", True)
     if not isinstance(punctuate, bool):
         raise ValueError("punctuate 应为 true 或 false")
     inline_images = request.get("inline_images", False)

@@ -12,7 +12,7 @@ git+https://github.com/cengshisuran/video-study.git
 
 私有仓库需要运行 DSH 的电脑能通过 Git 访问该仓库。安装后在新会话中输入 `/video-study` 并附上视频或字幕。插件通过 DSH 的技能注册表加载同一份 `SKILL.md`，在用户技能目录已有同名 Skill 时，插件优先于用户目录版本。
 
-也可以在 [Releases](https://github.com/cengshisuran/video-study/releases) 下载 `dsh-video-study-1.2.1.tgz`，把该文件的绝对路径填入「添加插件」。这个包包含插件入口、技能指令、脚本和 yt-dlp。
+也可以在 [Releases](https://github.com/cengshisuran/video-study/releases) 下载 `dsh-video-study-1.2.2.tgz`，把该文件的绝对路径填入「添加插件」。这个包包含插件入口、技能指令、脚本和 yt-dlp。
 
 ## 手动安装 Skill
 
@@ -54,7 +54,7 @@ tools/
 | 模式 | 输出 |
 |---|---|
 | `ai`（默认） | 脚本提取材料，Agent 依据 [写作指南](guide.md) 生成视频信息、视频实录、分段导读和视频总结。 |
-| `raw` | 脚本直接写入视频信息和视频实录。每节展示截图及原始文字稿。无字幕时只保留截图。 |
+| `raw` | 脚本直接写入视频信息和视频实录。每节展示截图及补充基础标点后的文字稿。无字幕时只保留截图。 |
 
 纯提取模式默认跳过语音识别及模型解读。若允许本地 Whisper 补转写，可显式设定 `"transcribe": true`。AI 模式下，使用云端模型的 Agent 可能把读取的截图和文字发送给模型服务。
 
@@ -115,7 +115,7 @@ python "$env:USERPROFILE\.dsh\skills\video-study\study.py" --request ".\request.
 | `language` | 转写语言，默认 `auto`，可设 `zh` 或 `en`。 |
 | `transcribe` | 是否允许本地语音识别。AI 模式默认开启，纯提取默认关闭。 |
 | `combine_audio` | AI 模式下已有字幕时，额外转写语音供校对。 |
-| `punctuate` | 纯提取模式默认 `false`，开启后按本地规则补充基础中文标点，原字幕保持原样。AI 模式由 Agent 按语义补全标点。 |
+| `punctuate` | 两种模式默认 `true`。纯提取模式按本地规则补充基础中文标点，AI 模式由 Agent 按语义补全。设为 `false` 时保留原稿标点。 |
 | `output` | 输出根目录。建议用绝对路径。 |
 | `inline_images` | 默认 `false`。设为 `true` 时另外生成包含所有截图的独立 Markdown。 |
 | `inline_output` | 单文件笔记的目标目录，配合 `inline_images: true` 使用。 |
