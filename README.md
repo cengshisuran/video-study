@@ -12,7 +12,7 @@ git+https://github.com/cengshisuran/video-study.git
 
 私有仓库需要运行 DSH 的电脑能通过 Git 访问该仓库。安装后在新会话中输入 `/video-study` 并附上视频或字幕。插件通过 DSH 的技能注册表加载同一份 `SKILL.md`，在用户技能目录已有同名 Skill 时，插件优先于用户目录版本。
 
-也可以在 [Releases](https://github.com/cengshisuran/video-study/releases) 下载 `dsh-video-study-1.2.0.tgz`，把该文件的绝对路径填入「添加插件」。这个包包含插件入口、技能指令、脚本和 yt-dlp。
+也可以在 [Releases](https://github.com/cengshisuran/video-study/releases) 下载 `dsh-video-study-1.2.1.tgz`，把该文件的绝对路径填入「添加插件」。这个包包含插件入口、技能指令、脚本和 yt-dlp。
 
 ## 手动安装 Skill
 
@@ -62,7 +62,7 @@ tools/
 
 默认输出目录为 **脚本当前工作目录下的 `video-notes`**。按技能说明运行时，通常是 Agent 当前工作区。每次执行新建一个 `study-<12位随机字符>` 子目录。脚本返回的 `manifest` 是清单的绝对路径，纯提取模式还会直接返回 `note` 路径。
 
-默认的 `note.md` 使用相对图片路径。需要单独移动笔记时，开启 **内联图片**。脚本将 JPEG 截图以 Base64 编码存入 Markdown 的 HTML 图片标签。建议在 Obsidian 阅读视图中查看。内联图片约占原图体积的 4/3，长视频的笔记可能很大。
+默认的 `note.md` 使用相对图片路径。需要单独移动笔记时，开启 **内联图片**。脚本用标准 Markdown 图片语法 `![说明](data:image/jpeg;base64,…)` 保存 JPEG 截图。WPS 和 Obsidian 可在渲染视图中查看，源码视图会显示编码。内联图片约占原图体积的 4/3，长视频的笔记可能很大。
 
 > /video-study 把这个视频做成单文件笔记，图片内联，保存到 D:/Obsidian/我的知识库/视频笔记。
 
@@ -115,6 +115,7 @@ python "$env:USERPROFILE\.dsh\skills\video-study\study.py" --request ".\request.
 | `language` | 转写语言，默认 `auto`，可设 `zh` 或 `en`。 |
 | `transcribe` | 是否允许本地语音识别。AI 模式默认开启，纯提取默认关闭。 |
 | `combine_audio` | AI 模式下已有字幕时，额外转写语音供校对。 |
+| `punctuate` | 纯提取模式默认 `false`，开启后按本地规则补充基础中文标点，原字幕保持原样。AI 模式由 Agent 按语义补全标点。 |
 | `output` | 输出根目录。建议用绝对路径。 |
 | `inline_images` | 默认 `false`。设为 `true` 时另外生成包含所有截图的独立 Markdown。 |
 | `inline_output` | 单文件笔记的目标目录，配合 `inline_images: true` 使用。 |

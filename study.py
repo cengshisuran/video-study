@@ -279,6 +279,17 @@ def make_chunks(folder, cues, frames, url, speech, end):
         names.append(name)
     return names
 
+def punctuate_text(text):
+    """Add conservative Chinese punctuation without rewriting the source words."""
+    if not re.search(r"[\u4e00-\u9fff]", text):
+        return text
+    text = re.sub(r"(?<=[\u4e00-\u9fffA-Za-z0-9])(?<!是)(?=第[一二三四五六七八九十]+个)", "。", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fffA-Za-z0-9])(?=但是|所以|而且|比如|然后|接下来|最后|不然|那有了它|有了它呢|这个插件|这个可以|它能|它是一个|它适合|适合用|适合经常|让多个|它会|超了的话|这样当|那其中)", "，", text)
+    if not re.search(r"[。！？；，、,.!?;…]$", text):
+        text += "。"
+    return text
+
+
 def raw_note(folder, manifest, cues, frames, chapters, url):
     """Group frames and existing text by source chapters or fixed 30-second blocks."""
     def quoted(value):
@@ -322,7 +333,10 @@ def raw_note(folder, manifest, cues, frames, chapters, url):
         for point, name in images:
             lines.extend(["", link(url, point), "", f"![{timestamp(point)}]({name})"])
         if words:
-            lines.extend(["", "**语音字幕内容：**" + " ".join(words)])
+            text = " ".join(words)
+            if manifest.get("punctuate"):
+                text = punctuate_text(text)
+            lines.extend(["", "**语音字幕内容：**" + text])
     (folder / "note.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -344,7 +358,7 @@ def inline_note(manifest_path, destination=None):
             raise ValueError("截图不能是符号链接")
         data = base64.b64encode(image.read_bytes()).decode("ascii")
         embedded.add(name)
-        return f'<img alt="{html.escape(alt, quote=True)}" src="data:image/jpeg;base64,{data}">'
+        return f"![{alt}](data:image/jpeg;base64,{data})"
 
     content = re.sub(r"!\[([^\]\n]*)\]\(([^)\n]+)\)", embed, note)
     if embedded != frames:
@@ -357,6 +371,8 @@ def inline_note(manifest_path, destination=None):
         path = directory / f"{title or '视频笔记'}-{folder.name[-12:]}.md"
     else:
         path = folder / "note-inline.md"
+        if path.exists():
+            path = folder / f"note-inline-{uuid4().hex[:8]}.md"
     with path.open("x", encoding="utf-8") as file:
         file.write(content)
     return {"note": str(path), "images": len(embedded), "bytes": path.stat().st_size}
@@ -367,6 +383,9 @@ def study(request):
     mode = request.get("mode", "ai")
     if mode not in ("ai", "raw"):
         raise ValueError("mode 应为 ai 或 raw")
+    punctuate = request.get("punctuate", False)
+    if not isinstance(punctuate, bool):
+        raise ValueError("punctuate 应为 true 或 false")
     inline_images = request.get("inline_images", False)
     if not isinstance(inline_images, bool):
         raise ValueError("inline_images 应为 true 或 false")
@@ -470,7 +489,7 @@ def study(request):
     chunks = make_chunks(folder, cues, frames, link_url, speech, end) if mode == "ai" else []
     manifest = {
         "mode": mode, "note": "note.md" if mode == "raw" else None,
-        "inline_images": inline_images, "inline_output": inline_output,
+        "inline_images": inline_images, "inline_output": inline_output, "punctuate": punctuate,
         "title": title, "source": source, "media": str(media) if media else None,
         "author": metadata.get("author"), "published": metadata.get("published"),
         "description": metadata.get("description"), "duration": timestamp(duration),

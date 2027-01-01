@@ -1,6 +1,6 @@
 {
   "name": "dsh-video-study",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "视频精学笔记，支持定时截图、场景补帧、字幕对齐和 Obsidian 导出",
   "type": "module",
   "main": "./lib/index.js",
